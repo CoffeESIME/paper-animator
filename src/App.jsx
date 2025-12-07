@@ -53,7 +53,7 @@ function App() {
   };
 
   return (
-    <div className="flex h-screen w-full bg-[#1a1a1a] text-white">
+    <div className="flex h-screen w-full bg-[#1a1a1a] text-white" style={{ overflow: 'auto', display: 'flex', flexDirection: 'row' }}>
       <Editor
         image={image}
         backgroundImage={backgroundImage}

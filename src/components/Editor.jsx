@@ -316,15 +316,10 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
                 width={800}
                 height={600}
                 className="bg-[#222] shadow-2xl rounded-sm"
-                style={{ maxWidth: '95%', maxHeight: '95%', width: 'auto', height: 'auto' }}
+                style={{ maxWidth: '95%', maxHeight: '95%', width: 'auto', height: '100vh' }}
                 onClick={handleCanvasClick}
                 onContextMenu={handleContextMenu}
             />
-            {!image && (
-                <div className="absolute inset-0 flex items-center justify-center pointer-events-none text-gray-500">
-                    <p>Upload an image to start</p>
-                </div>
-            )}
         </div>
     );
 };
