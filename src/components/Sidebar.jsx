@@ -1,5 +1,5 @@
 import React from 'react';
-import { Download, Upload, Eye, EyeOff, Info } from 'lucide-react';
+import { Download, Upload, Eye, EyeOff } from 'lucide-react';
 
 const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport, isExporting, showTrajectory, setShowTrajectory, pathType, setPathType }) => {
     const handleChange = (key, value) => {
@@ -13,39 +13,48 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
             <h2 className="text-2xl font-bold text-white tracking-tight mb-2">Animation Settings</h2>
 
             {/* File Operations */}
-            <div className="grid grid-cols-2 gap-4">
-                <label className="btn-secondary flex items-center justify-center gap-2 cursor-pointer p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors border border-white/5" title="Upload Main Image">
-                    <Upload size={18} />
-                    <span className="font-medium">Image</span>
+            <div className="grid grid-cols-2 gap-5">
+                <label className="group flex items-center justify-center gap-2.5 cursor-pointer p-4 rounded-2xl bg-gradient-to-br from-blue-600/20 to-purple-600/20 hover:from-blue-600/30 hover:to-purple-600/30 transition-all duration-300 border border-blue-500/30 hover:border-blue-400/50 shadow-lg shadow-blue-900/20 hover:shadow-blue-800/30 hover:-translate-y-0.5" title="Upload Main Image">
+                    <Upload size={20} className="group-hover:scale-110 transition-transform duration-300" />
+                    <span className="font-semibold text-sm">Image</span>
                     <input type="file" className="hidden" accept="image/png,image/jpeg" onChange={onUpload} />
                 </label>
-                <label className="btn-secondary flex items-center justify-center gap-2 cursor-pointer p-3 rounded-xl bg-white/5 hover:bg-white/10 transition-colors border border-white/5" title="Upload Background Image">
-                    <Upload size={18} />
-                    <span className="font-medium">BG</span>
+                <label className="group flex items-center justify-center gap-2.5 cursor-pointer p-4 rounded-2xl bg-gradient-to-br from-violet-600/20 to-pink-600/20 hover:from-violet-600/30 hover:to-pink-600/30 transition-all duration-300 border border-violet-500/30 hover:border-violet-400/50 shadow-lg shadow-violet-900/20 hover:shadow-violet-800/30 hover:-translate-y-0.5" title="Upload Background Image">
+                    <Upload size={20} className="group-hover:scale-110 transition-transform duration-300" />
+                    <span className="font-semibold text-sm">Background</span>
                     <input type="file" className="hidden" accept="image/png,image/jpeg" onChange={onBackgroundUpload} />
                 </label>
             </div>
 
             {/* Trajectory Controls */}
-            <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-4 mt-2">
                 <button
                     onClick={() => setShowTrajectory(!showTrajectory)}
-                    className={`flex items-center justify-between p-3 rounded-xl border transition-all ${showTrajectory ? 'bg-green-500/10 border-green-500/30 text-green-400' : 'bg-white/5 border-white/5 text-gray-400'}`}
+                    className={`group flex items-center justify-between p-4 rounded-2xl border transition-all duration-300 hover:-translate-y-0.5 ${showTrajectory
+                        ? 'bg-gradient-to-r from-green-500/20 to-emerald-500/20 border-green-400/40 text-green-300 shadow-lg shadow-green-900/30 hover:shadow-green-800/40'
+                        : 'bg-gradient-to-r from-gray-700/30 to-gray-600/30 border-gray-500/20 text-gray-300 shadow-lg shadow-black/20 hover:border-gray-400/30'
+                        }`}
                 >
-                    <span className="font-medium">Show Trajectory Path</span>
-                    {showTrajectory ? <Eye size={18} /> : <EyeOff size={18} />}
+                    <span className="font-semibold text-sm">Show Trajectory Path</span>
+                    {showTrajectory ? <Eye size={20} className="group-hover:scale-110 transition-transform duration-300" /> : <EyeOff size={20} className="group-hover:scale-110 transition-transform duration-300" />}
                 </button>
 
-                <div className="flex bg-white/5 p-1.5 rounded-xl border border-white/5">
+                <div className="flex bg-gradient-to-r from-gray-800/50 to-gray-700/50 p-2 rounded-2xl border border-gray-600/30 shadow-inner">
                     <button
                         onClick={() => setPathType('linear')}
-                        className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${pathType === 'linear' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                        className={`flex-1 py-3 text-sm font-semibold rounded-xl transition-all duration-300 ${pathType === 'linear'
+                            ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-900/50 scale-105'
+                            : 'text-gray-400 hover:text-white hover:bg-white/5'
+                            }`}
                     >
                         Linear
                     </button>
                     <button
                         onClick={() => setPathType('curved')}
-                        className={`flex-1 py-2 text-xs font-medium rounded-lg transition-all ${pathType === 'curved' ? 'bg-blue-600 text-white shadow-sm' : 'text-gray-400 hover:text-white'}`}
+                        className={`flex-1 py-3 text-sm font-semibold rounded-xl transition-all duration-300 ${pathType === 'curved'
+                            ? 'bg-gradient-to-r from-blue-600 to-blue-500 text-white shadow-lg shadow-blue-900/50 scale-105'
+                            : 'text-gray-400 hover:text-white hover:bg-white/5'
+                            }`}
                     >
                         Curved
                     </button>
@@ -160,12 +169,12 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
 
             {/* Export Button */}
             <button
-                className="mt-4 w-full py-4 bg-blue-600 hover:bg-blue-500 text-white rounded-xl font-bold shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed text-base"
+                className="mt-6 w-full py-5 bg-gradient-to-r from-blue-600 via-blue-500 to-cyan-500 hover:from-blue-500 hover:via-blue-400 hover:to-cyan-400 text-white rounded-2xl font-bold shadow-2xl shadow-blue-900/50 hover:shadow-blue-800/60 transition-all duration-300 flex items-center justify-center gap-3 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-2xl disabled:hover:from-blue-600 text-base hover:-translate-y-1 active:translate-y-0 group"
                 onClick={onExport}
                 disabled={isExporting}
             >
-                {isExporting ? <span className="animate-spin">⏳</span> : <Download size={20} />}
-                <span>{isExporting ? 'Exporting...' : 'Export Video'}</span>
+                {isExporting ? <span className="animate-spin">⏳</span> : <Download size={22} className="group-hover:scale-110 transition-transform duration-300" />}
+                <span className="text-lg">{isExporting ? 'Exporting...' : 'Export Video'}</span>
             </button>
 
             <div className="pt-4 text-xs text-gray-500 text-center">
@@ -188,17 +197,7 @@ const Section = ({ title, children }) => (
 const ControlGroup = ({ label, description, value, min, max, step = 1, onChange }) => (
     <div className="group">
         <div className="flex justify-between items-center mb-2">
-            <div className="flex items-center gap-2">
-                <label className="text-gray-300 font-medium text-sm">{label}</label>
-                {description && (
-                    <div className="relative group/tooltip">
-                        <Info size={14} className="text-gray-500 cursor-help hover:text-gray-300 transition-colors" />
-                        <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-2 px-3 py-2 bg-black/90 text-white text-xs rounded-lg opacity-0 group-hover/tooltip:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50 shadow-xl border border-white/10">
-                            {description}
-                        </div>
-                    </div>
-                )}
-            </div>
+            <label className="text-gray-300 font-medium text-sm">{label}</label>
             <span className="text-gray-400 font-mono text-xs bg-white/5 px-2 py-1 rounded-md border border-white/5">{typeof value === 'number' && !Number.isInteger(value) ? value.toFixed(2) : value}</span>
         </div>
         <input
@@ -208,7 +207,7 @@ const ControlGroup = ({ label, description, value, min, max, step = 1, onChange 
             step={step}
             value={value}
             onChange={(e) => onChange(e.target.value)}
-            className="w-full h-1 bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all"
+            className="w-full range-slider bg-gray-700 rounded-lg appearance-none cursor-pointer accent-blue-500 hover:accent-blue-400 transition-all"
         />
     </div>
 );
