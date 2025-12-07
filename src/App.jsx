@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import Sidebar from './components/Sidebar';
 import Editor from './components/Editor';
 
@@ -9,6 +9,7 @@ function App() {
   const [showTrajectory, setShowTrajectory] = useState(true);
   const [pathType, setPathType] = useState('linear'); // 'linear' or 'curved'
   const [isExporting, setIsExporting] = useState(false);
+  const editorRef = useRef(null);
 
   const [settings, setSettings] = useState({
     size: 100,
@@ -44,17 +45,22 @@ function App() {
   };
 
   const handleExport = async () => {
+    if (!editorRef.current) return;
+
     setIsExporting(true);
-    // Placeholder for export logic
-    // In a real app, we'd use MediaRecorder on the canvas stream
-    await new Promise(r => setTimeout(r, 2000));
-    alert("Export feature would generate a .webm or .mp4 here!");
+    try {
+      await editorRef.current.exportVideo();
+    } catch (error) {
+      console.error('Export failed:', error);
+      alert('Export failed: ' + error.message);
+    }
     setIsExporting(false);
   };
 
   return (
     <div className="flex h-screen w-full bg-[#1a1a1a] text-white" style={{ overflow: 'auto', display: 'flex', flexDirection: 'row' }}>
       <Editor
+        ref={editorRef}
         image={image}
         backgroundImage={backgroundImage}
         settings={settings}

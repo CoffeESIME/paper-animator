@@ -1,11 +1,12 @@
-import React, { useRef, useEffect, useState } from 'react';
+import React, { useRef, useEffect, useState, useImperativeHandle, forwardRef } from 'react';
 import { cubicBezier, getDistance, noise } from '../utils/mathUtils';
 
-const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, showTrajectory, pathType }) => {
+const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTrajectory, showTrajectory, pathType }, ref) => {
     const canvasRef = useRef(null);
     const requestRef = useRef();
     const timeRef = useRef(0);
     const [paperTexture, setPaperTexture] = useState(null);
+    const [isRecording, setIsRecording] = useState(false);
 
     useEffect(() => {
         const img = new Image();
@@ -30,7 +31,7 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
     };
 
     // Helper to draw the paper cutout effect
-    const drawPaperCutout = (ctx, img, x, y, width, height, time, s) => {
+    const drawPaperCutout = (ctx, img, x, y, width, height, time, s, textureToDraw) => {
         const { edgeThickness, edgeRoughness, edgeDetail, shadowOffsetX, shadowOffsetY, shadowBlur, shadowOpacity, textureStrength, cutoutStyle } = s;
 
         ctx.save();
@@ -40,17 +41,8 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
         const drawRoughPath = (w, h, offset) => {
             ctx.beginPath();
 
-            // Segments count: Higher detail = more points for smoother curves/more detailed noise
-            // Range: 10 to 200 segments
             const segments = Math.floor(s.edgeDetail * 10);
-
-            // Noise Frequency: Controlled by cutoutStyle. 
-            // Low = long waves, High = frantic jaggedness
-            // Range: 0.01 to 0.2
             const noiseFreq = 0.01 + (s.cutoutStyle / 100) * 0.2;
-
-            // Noise Amplitude: Controlled by edgeRoughness
-            // Range: 0 to 50 pixels (more reasonable than before)
             const noiseAmp = s.edgeRoughness * 0.5;
 
             // Top edge
@@ -99,33 +91,27 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
         ctx.shadowOffsetX = shadowOffsetX;
         ctx.shadowOffsetY = shadowOffsetY;
 
-        // Draw the rough shape for shadow
-        // We make it slightly larger than the image + thickness
         const totalW = width + edgeThickness * 2;
         const totalH = height + edgeThickness * 2;
 
-        ctx.fillStyle = 'black'; // Shadow color (will be blurred)
-        // We use a separate path for shadow to match the paper
+        ctx.fillStyle = 'black';
         drawRoughPath(totalW, totalH, 0);
         ctx.fill();
         ctx.restore();
 
         // 2. Draw Paper Base (White)
         ctx.save();
-        // The paper should be white
         ctx.fillStyle = '#fcfcfc';
         drawRoughPath(totalW, totalH, 0);
         ctx.fill();
 
-        // Clip to this path so texture only applies to paper
         ctx.clip();
 
         // 3. Draw Original Image
-        // Center it
         ctx.drawImage(img, -width / 2, -height / 2, width, height);
 
         // 4. Apply Real Paper Texture Overlay
-        if (textureStrength > 0 && paperTexture) {
+        if (textureStrength > 0 && textureToDraw) {
             ctx.save();
             ctx.globalCompositeOperation = 'multiply';
             ctx.globalAlpha = textureStrength / 100;
@@ -134,33 +120,27 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
             const texW = totalW * texScale;
             const texH = totalH * texScale;
 
-            ctx.drawImage(paperTexture, -texW / 2, -texH / 2, texW, texH);
+            ctx.drawImage(textureToDraw, -texW / 2, -texH / 2, texW, texH);
 
-            // Add crinkles
             ctx.globalCompositeOperation = 'overlay';
             ctx.globalAlpha = (textureStrength / 100) * 0.6;
-            ctx.drawImage(paperTexture, -texW / 2, -texH / 2, texW, texH);
+            ctx.drawImage(textureToDraw, -texW / 2, -texH / 2, texW, texH);
 
             ctx.restore();
         }
 
-        ctx.restore(); // End clip/paper context
-
-        ctx.restore(); // End main context
+        ctx.restore();
+        ctx.restore();
     };
 
-    const animate = (time) => {
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-        const ctx = canvas.getContext('2d');
+    // Draw a single frame - can be used for both animation and export
+    const drawFrame = (ctx, canvas, time, hideTrajectory = false) => {
         const { width, height } = canvas;
 
-        // Clear canvas
         ctx.clearRect(0, 0, width, height);
 
         // Draw Background Image if available
         if (backgroundImage) {
-            // Scale to cover
             const scale = Math.max(width / backgroundImage.width, height / backgroundImage.height);
             const x = (width / 2) - (backgroundImage.width / 2) * scale;
             const y = (height / 2) - (backgroundImage.height / 2) * scale;
@@ -185,18 +165,16 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
             ctx.restore();
         }
 
-        // Draw Trajectory
-        if (showTrajectory && trajectory.length > 0) {
-            ctx.strokeStyle = '#4ade80'; // Green-400
+        // Draw Trajectory (only if not hiding for export)
+        if (!hideTrajectory && showTrajectory && trajectory.length > 0) {
+            ctx.strokeStyle = '#4ade80';
             ctx.lineWidth = 2;
             ctx.setLineDash([5, 5]);
             ctx.beginPath();
 
             if (pathType === 'curved' && trajectory.length > 2) {
-                // Draw smooth curve through points
                 ctx.moveTo(trajectory[0].x, trajectory[0].y);
                 for (let i = 0; i < trajectory.length - 1; i++) {
-                    // For each segment, draw small steps
                     const p0 = trajectory[Math.max(0, i - 1)];
                     const p1 = trajectory[i];
                     const p2 = trajectory[Math.min(trajectory.length - 1, i + 1)];
@@ -207,10 +185,8 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
                         ctx.lineTo(x, y);
                     }
                 }
-                // Ensure we hit the last point
                 ctx.lineTo(trajectory[trajectory.length - 1].x, trajectory[trajectory.length - 1].y);
             } else {
-                // Linear
                 ctx.moveTo(trajectory[0].x, trajectory[0].y);
                 for (let i = 1; i < trajectory.length; i++) {
                     ctx.lineTo(trajectory[i].x, trajectory[i].y);
@@ -220,7 +196,6 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
             ctx.stroke();
             ctx.setLineDash([]);
 
-            // Draw points
             ctx.fillStyle = '#4ade80';
             trajectory.forEach(p => {
                 ctx.beginPath();
@@ -230,26 +205,15 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
         }
 
         if (image) {
-            // Calculate Position
             let x = width / 2;
             let y = height / 2;
 
-            // If we have a trajectory, move along it
             if (trajectory.length > 1) {
-                // Simple loop for now
-                const totalDuration = 5000; // 5 seconds loop
+                const totalDuration = 5000;
                 const t = (time % totalDuration) / totalDuration;
-
-                // Find segment
                 const totalPoints = trajectory.length;
 
                 if (pathType === 'curved' && trajectory.length > 2) {
-                    // Curved animation
-                    // We treat t as global progress 0..1
-                    // Segment index is roughly t * (totalPoints - 1)
-                    // But for Catmull-Rom we need 4 points.
-                    // Let's map t to segment index i
-
                     const floatIndex = t * (totalPoints - 1);
                     const i = Math.floor(floatIndex);
                     const subT = floatIndex - i;
@@ -263,7 +227,6 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
                     x = pos.x;
                     y = pos.y;
                 } else {
-                    // Linear animation
                     const pIndex = Math.floor(t * (totalPoints - 1));
                     const nextIndex = Math.min(pIndex + 1, totalPoints - 1);
                     const segmentT = (t * (totalPoints - 1)) - pIndex;
@@ -279,7 +242,6 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
                 y = trajectory[0].y;
             }
 
-            // Apply Wiggle (Oscillation)
             const wiggleX = noise(time * settings.wiggleSpeed * 0.001) * settings.wiggleAmp;
             const wiggleY = noise(time * settings.wiggleSpeed * 0.001 + 100) * settings.wiggleAmp;
             const rotation = noise(time * settings.wiggleSpeed * 0.001 + 200) * 0.1;
@@ -288,19 +250,106 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
             ctx.translate(x + wiggleX, y + wiggleY);
             ctx.rotate(rotation);
 
-            // Scale based on settings
             const scale = settings.size / 100;
             const baseScale = Math.min(width, height) / Math.max(image.width, image.height) * 0.5;
             const finalScale = baseScale * scale;
 
-            drawPaperCutout(ctx, image, 0, 0, image.width * finalScale, image.height * finalScale, time * 0.001, settings);
+            drawPaperCutout(ctx, image, 0, 0, image.width * finalScale, image.height * finalScale, time * 0.001, settings, paperTexture);
 
             ctx.restore();
         }
+    };
+
+    const animate = (time) => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        drawFrame(ctx, canvas, time, false);
 
         timeRef.current = time;
         requestRef.current = requestAnimationFrame(animate);
     };
+
+    // Export video function
+    const exportVideo = () => {
+        return new Promise((resolve, reject) => {
+            const canvas = canvasRef.current;
+            if (!canvas) {
+                reject(new Error('Canvas not available'));
+                return;
+            }
+
+            setIsRecording(true);
+
+            const stream = canvas.captureStream(30); // 30 FPS
+            const mediaRecorder = new MediaRecorder(stream, {
+                mimeType: 'video/webm;codecs=vp9',
+                videoBitsPerSecond: 5000000 // 5 Mbps
+            });
+
+            const chunks = [];
+
+            mediaRecorder.ondataavailable = (e) => {
+                if (e.data.size > 0) {
+                    chunks.push(e.data);
+                }
+            };
+
+            mediaRecorder.onstop = () => {
+                const blob = new Blob(chunks, { type: 'video/webm' });
+                const url = URL.createObjectURL(blob);
+
+                // Download the video
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'paper-animation.webm';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+
+                setIsRecording(false);
+                resolve();
+            };
+
+            mediaRecorder.onerror = (e) => {
+                setIsRecording(false);
+                reject(e);
+            };
+
+            // Start recording
+            mediaRecorder.start();
+
+            // Record for 5 seconds (one complete animation loop)
+            const ctx = canvas.getContext('2d');
+            const duration = 5000;
+            const startTime = performance.now();
+            let animationId;
+
+            const recordFrame = (currentTime) => {
+                const elapsed = currentTime - startTime;
+
+                if (elapsed >= duration) {
+                    mediaRecorder.stop();
+                    return;
+                }
+
+                // Draw frame without trajectory
+                drawFrame(ctx, canvas, elapsed, true);
+
+                animationId = requestAnimationFrame(recordFrame);
+            };
+
+            // Start recording animation
+            animationId = requestAnimationFrame(recordFrame);
+        });
+    };
+
+    // Expose export function via ref
+    useImperativeHandle(ref, () => ({
+        exportVideo
+    }));
 
     useEffect(() => {
         requestRef.current = requestAnimationFrame(animate);
@@ -311,7 +360,6 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
         const canvas = canvasRef.current;
         const rect = canvas.getBoundingClientRect();
 
-        // Scale coordinates from display size to canvas internal size
         const scaleX = canvas.width / rect.width;
         const scaleY = canvas.height / rect.height;
 
@@ -336,8 +384,24 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
                 onClick={handleCanvasClick}
                 onContextMenu={handleContextMenu}
             />
+            {isRecording && (
+                <div style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: '50%',
+                    transform: 'translate(-50%, -50%)',
+                    background: 'rgba(0,0,0,0.8)',
+                    color: 'white',
+                    padding: '20px 40px',
+                    borderRadius: '8px',
+                    fontSize: '16px',
+                    fontWeight: 'bold'
+                }}>
+                    🔴 Recording...
+                </div>
+            )}
         </div>
     );
-};
+});
 
 export default Editor;
