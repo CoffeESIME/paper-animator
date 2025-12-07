@@ -256,9 +256,9 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
                     </div>
                     <input
                         type="range"
-                        min="16"
-                        max="128"
-                        step="8"
+                        min="8"
+                        max="360"
+                        step="4"
                         value={settings.contourRays}
                         onChange={(e) => handleChange('contourRays', e.target.value)}
                         className="slider"
@@ -268,11 +268,12 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
                     <div className="slider-group">
                         <div className="slider-label">
                             <span>Smoothing</span>
+                            <span style={{ color: '#8b7d6b', fontSize: '11px' }}>{settings.contourSmoothing}</span>
                         </div>
                         <input
                             type="range"
                             min="0"
-                            max="10"
+                            max="25"
                             step="1"
                             value={settings.contourSmoothing}
                             onChange={(e) => handleChange('contourSmoothing', e.target.value)}
@@ -282,11 +283,12 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
                     <div className="slider-group">
                         <div className="slider-label">
                             <span>Threshold</span>
+                            <span style={{ color: '#8b7d6b', fontSize: '11px' }}>{settings.contourThreshold}</span>
                         </div>
                         <input
                             type="range"
                             min="1"
-                            max="128"
+                            max="255"
                             step="1"
                             value={settings.contourThreshold}
                             onChange={(e) => handleChange('contourThreshold', e.target.value)}
@@ -297,11 +299,12 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
                 <div className="slider-group">
                     <div className="slider-label">
                         <span>Padding</span>
+                        <span style={{ color: '#8b7d6b', fontSize: '11px' }}>{settings.contourPadding}</span>
                     </div>
                     <input
                         type="range"
-                        min="0"
-                        max="30"
+                        min="-30"
+                        max="100"
                         value={settings.contourPadding}
                         onChange={(e) => handleChange('contourPadding', e.target.value)}
                         className="slider"
