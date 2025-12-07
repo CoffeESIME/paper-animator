@@ -167,13 +167,23 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
             ctx.drawImage(backgroundImage, x, y, backgroundImage.width * scale, backgroundImage.height * scale);
         }
 
-        // Draw Grid/Background (only if no bg image, or overlay?)
-        ctx.strokeStyle = backgroundImage ? 'rgba(255, 255, 255, 0.1)' : '#333';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let i = 0; i < width; i += 50) { ctx.moveTo(i, 0); ctx.lineTo(i, height); }
-        for (let i = 0; i < height; i += 50) { ctx.moveTo(0, i); ctx.lineTo(width, i); }
-        ctx.stroke();
+        // Apply paper texture to background
+        if (paperTexture && settings.textureStrength > 0) {
+            ctx.save();
+            ctx.globalCompositeOperation = 'multiply';
+            ctx.globalAlpha = (settings.textureStrength / 100) * 0.3;
+
+            const texScale = 1.5;
+            const texW = width * texScale;
+            const texH = height * texScale;
+            ctx.drawImage(paperTexture, (width - texW) / 2, (height - texH) / 2, texW, texH);
+
+            ctx.globalCompositeOperation = 'overlay';
+            ctx.globalAlpha = (settings.textureStrength / 100) * 0.2;
+            ctx.drawImage(paperTexture, (width - texW) / 2, (height - texH) / 2, texW, texH);
+
+            ctx.restore();
+        }
 
         // Draw Trajectory
         if (showTrajectory && trajectory.length > 0) {
@@ -298,9 +308,16 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
     }, [image, settings, trajectory, showTrajectory, pathType, backgroundImage]);
 
     const handleCanvasClick = (e) => {
-        const rect = canvasRef.current.getBoundingClientRect();
-        const x = e.clientX - rect.left;
-        const y = e.clientY - rect.top;
+        const canvas = canvasRef.current;
+        const rect = canvas.getBoundingClientRect();
+
+        // Scale coordinates from display size to canvas internal size
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+
+        const x = (e.clientX - rect.left) * scaleX;
+        const y = (e.clientY - rect.top) * scaleY;
+
         setTrajectory(prev => [...prev, { x, y }]);
     };
 
@@ -310,13 +327,12 @@ const Editor = ({ image, backgroundImage, settings, trajectory, setTrajectory, s
     };
 
     return (
-        <div className="flex-1 bg-[#1a1a1a] relative overflow-hidden flex items-center justify-center">
+        <div className="canvas-container">
             <canvas
                 ref={canvasRef}
                 width={800}
                 height={600}
-                className="bg-[#222] shadow-2xl rounded-sm"
-                style={{ maxWidth: '95%', maxHeight: '95%', width: 'auto', height: '100vh' }}
+                style={{ maxWidth: '95%', maxHeight: '95%', width: 'auto', height: '100vh', borderRadius: '4px' }}
                 onClick={handleCanvasClick}
                 onContextMenu={handleContextMenu}
             />
