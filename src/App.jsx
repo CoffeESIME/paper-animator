@@ -24,6 +24,11 @@ function App() {
     shadowOpacity: 0.5,
     wiggleSpeed: 5,
     wiggleAmp: 10,
+    // Contour settings for transparent PNGs
+    contourRays: 64,        // Number of rays (16-128)
+    contourSmoothing: 3,    // Smoothing iterations (0-10)
+    contourThreshold: 10,   // Alpha threshold (1-128)
+    contourPadding: 5,      // Extra padding around shape (0-30)
   });
 
   const handleUpload = (e) => {

@@ -243,6 +243,72 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
                 </div>
             </div>
 
+            {/* Contour Shape (for transparent PNGs) */}
+            <div className="section">
+                <div className="section-title">
+                    <span className="section-icon">✂️</span>
+                    Contour Shape
+                </div>
+                <div className="slider-group">
+                    <div className="slider-label">
+                        <span>Detection Rays</span>
+                        <span style={{ color: '#8b7d6b', fontSize: '11px' }}>{settings.contourRays}</span>
+                    </div>
+                    <input
+                        type="range"
+                        min="16"
+                        max="128"
+                        step="8"
+                        value={settings.contourRays}
+                        onChange={(e) => handleChange('contourRays', e.target.value)}
+                        className="slider"
+                    />
+                </div>
+                <div className="two-column">
+                    <div className="slider-group">
+                        <div className="slider-label">
+                            <span>Smoothing</span>
+                        </div>
+                        <input
+                            type="range"
+                            min="0"
+                            max="10"
+                            step="1"
+                            value={settings.contourSmoothing}
+                            onChange={(e) => handleChange('contourSmoothing', e.target.value)}
+                            className="slider"
+                        />
+                    </div>
+                    <div className="slider-group">
+                        <div className="slider-label">
+                            <span>Threshold</span>
+                        </div>
+                        <input
+                            type="range"
+                            min="1"
+                            max="128"
+                            step="1"
+                            value={settings.contourThreshold}
+                            onChange={(e) => handleChange('contourThreshold', e.target.value)}
+                            className="slider"
+                        />
+                    </div>
+                </div>
+                <div className="slider-group">
+                    <div className="slider-label">
+                        <span>Padding</span>
+                    </div>
+                    <input
+                        type="range"
+                        min="0"
+                        max="30"
+                        value={settings.contourPadding}
+                        onChange={(e) => handleChange('contourPadding', e.target.value)}
+                        className="slider"
+                    />
+                </div>
+            </div>
+
             {/* Export Button */}
             <button
                 className="btn-export"

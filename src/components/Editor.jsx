@@ -45,94 +45,108 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
         }
 
         const transparencyRatio = transparentPixels / totalPixels;
-        const isTransparent = transparencyRatio > 0.05; // More than 5% transparent pixels
+        const isTransparent = transparencyRatio > 0.05;
 
         setHasTransparency(isTransparent);
 
         if (isTransparent) {
-            // Extract contour points
-            const contour = extractContour(imageData, image.width, image.height);
+            // Extract contour using convex hull approach
+            const contour = extractConvexHullContour(imageData, image.width, image.height);
             setImageContour(contour);
         } else {
             setImageContour(null);
         }
-    }, [image]);
+    }, [image, settings.contourRays, settings.contourSmoothing, settings.contourThreshold]);
 
-    // Extract contour from image data using marching squares algorithm (simplified)
-    const extractContour = (imageData, width, height) => {
+    // Extract contour using ray-casting - uses settings for parameters
+    const extractConvexHullContour = (imageData, width, height) => {
         const data = imageData.data;
-        const threshold = 128; // Alpha threshold
+        const threshold = settings.contourThreshold || 10; // Alpha threshold from settings
 
-        // Create binary mask
-        const mask = new Uint8Array(width * height);
-        for (let i = 0; i < width * height; i++) {
-            mask[i] = data[i * 4 + 3] > threshold ? 1 : 0;
-        }
-
-        // Find boundary pixels
-        const boundaryPoints = [];
-
-        for (let y = 1; y < height - 1; y++) {
-            for (let x = 1; x < width - 1; x++) {
-                const idx = y * width + x;
-                if (mask[idx] === 1) {
-                    // Check if this is a boundary pixel (has at least one transparent neighbor)
-                    const hasTransparentNeighbor =
-                        mask[idx - 1] === 0 || // left
-                        mask[idx + 1] === 0 || // right
-                        mask[idx - width] === 0 || // top
-                        mask[idx + width] === 0;   // bottom
-
-                    if (hasTransparentNeighbor) {
-                        boundaryPoints.push({ x, y });
-                    }
+        // Find all non-transparent pixel coordinates
+        const opaquePixels = [];
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const idx = (y * width + x) * 4;
+                if (data[idx + 3] > threshold) {
+                    opaquePixels.push({ x, y });
                 }
             }
         }
 
-        if (boundaryPoints.length < 10) return null;
+        if (opaquePixels.length < 10) return null;
 
-        // Simplify contour by sampling fewer points (every Nth point based on angle)
-        const simplified = simplifyContour(boundaryPoints, Math.max(20, Math.floor(boundaryPoints.length / 100)));
-
-        // Order points to form a continuous path using nearest neighbor
-        const ordered = orderContourPoints(simplified);
-
-        return ordered;
-    };
-
-    // Simplify contour by reducing number of points
-    const simplifyContour = (points, targetCount) => {
-        if (points.length <= targetCount) return points;
-
-        const step = Math.floor(points.length / targetCount);
-        const simplified = [];
-
-        for (let i = 0; i < points.length; i += step) {
-            simplified.push(points[i]);
-        }
-
-        return simplified;
-    };
-
-    // Order contour points to form a continuous path
-    const orderContourPoints = (points) => {
-        if (points.length < 3) return points;
-
-        // Find centroid
-        let cx = 0, cy = 0;
-        points.forEach(p => { cx += p.x; cy += p.y; });
-        cx /= points.length;
-        cy /= points.length;
-
-        // Sort by angle from centroid
-        const sorted = [...points].sort((a, b) => {
-            const angleA = Math.atan2(a.y - cy, a.x - cx);
-            const angleB = Math.atan2(b.y - cy, b.x - cx);
-            return angleA - angleB;
+        // Sample points evenly around the edge to create a smooth hull
+        // First, find bounding box
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        opaquePixels.forEach(p => {
+            minX = Math.min(minX, p.x);
+            minY = Math.min(minY, p.y);
+            maxX = Math.max(maxX, p.x);
+            maxY = Math.max(maxY, p.y);
         });
 
-        return sorted;
+        // Create ray-casting from center to find edge points
+        const centerX = (minX + maxX) / 2;
+        const centerY = (minY + maxY) / 2;
+
+        const numRays = settings.contourRays || 64; // Number of rays from settings
+        const edgePoints = [];
+
+        for (let i = 0; i < numRays; i++) {
+            const angle = (i / numRays) * Math.PI * 2;
+            const dirX = Math.cos(angle);
+            const dirY = Math.sin(angle);
+
+            // Cast ray from center outward
+            const maxDist = Math.max(width, height);
+            let lastOpaquePoint = null;
+
+            for (let d = 0; d < maxDist; d++) {
+                const x = Math.round(centerX + dirX * d);
+                const y = Math.round(centerY + dirY * d);
+
+                if (x < 0 || x >= width || y < 0 || y >= height) break;
+
+                const idx = (y * width + x) * 4;
+                if (data[idx + 3] > threshold) {
+                    lastOpaquePoint = { x, y };
+                }
+            }
+
+            if (lastOpaquePoint) {
+                edgePoints.push(lastOpaquePoint);
+            }
+        }
+
+        if (edgePoints.length < 8) return null;
+
+        // Smooth the contour by averaging nearby points (iterations from settings)
+        const smoothed = smoothContour(edgePoints, settings.contourSmoothing || 3);
+
+        return smoothed;
+    };
+
+    // Smooth contour by averaging with neighbors
+    const smoothContour = (points, iterations) => {
+        let result = [...points];
+
+        for (let iter = 0; iter < iterations; iter++) {
+            const newResult = [];
+            for (let i = 0; i < result.length; i++) {
+                const prev = result[(i - 1 + result.length) % result.length];
+                const curr = result[i];
+                const next = result[(i + 1) % result.length];
+
+                newResult.push({
+                    x: (prev.x + curr.x * 2 + next.x) / 4,
+                    y: (prev.y + curr.y * 2 + next.y) / 4
+                });
+            }
+            result = newResult;
+        }
+
+        return result;
     };
 
     // Catmull-Rom Spline Helper
@@ -161,7 +175,7 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
         const scaleX = width / img.width;
         const scaleY = height / img.height;
 
-        // Function to generate a rough rectangular path (for non-transparent images)
+        // Function to generate a rough rectangular path
         const drawRoughRectPath = (w, h, offset) => {
             ctx.beginPath();
 
@@ -208,17 +222,17 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
             ctx.closePath();
         };
 
-        // Function to draw contour-based path (for transparent images)
+        // Function to draw contour-based path with smooth curves
         const drawContourPath = (contourPoints, offset) => {
-            if (!contourPoints || contourPoints.length < 3) return false;
+            if (!contourPoints || contourPoints.length < 8) return false;
 
             ctx.beginPath();
 
-            const noiseFreq = 0.01 + (s.cutoutStyle / 100) * 0.2;
+            const noiseFreq = 0.02 + (s.cutoutStyle / 100) * 0.1;
             const noiseAmp = s.edgeRoughness * 0.3;
             const thickness = edgeThickness;
 
-            // Center the contour
+            // Find contour bounds for centering
             let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
             contourPoints.forEach(p => {
                 minX = Math.min(minX, p.x);
@@ -227,34 +241,45 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
                 maxY = Math.max(maxY, p.y);
             });
 
-            const contourWidth = maxX - minX;
-            const contourHeight = maxY - minY;
             const contourCenterX = (minX + maxX) / 2;
             const contourCenterY = (minY + maxY) / 2;
 
-            // Draw the contour with noise applied
-            contourPoints.forEach((point, i) => {
-                // Transform point to local coordinates
+            // Draw smooth curve through contour points using quadratic curves
+            const points = contourPoints.map((point, i) => {
                 const localX = (point.x - contourCenterX) * scaleX;
                 const localY = (point.y - contourCenterY) * scaleY;
 
-                // Add noise for rough edge effect
-                const angle = Math.atan2(localY, localX);
-                const n = (noise(time * s.wiggleSpeed + i * noiseFreq * 10 + offset) - 0.5) * noiseAmp;
+                // Calculate outward direction from center
+                const dist = Math.sqrt(localX * localX + localY * localY);
+                const normX = dist > 0 ? localX / dist : 0;
+                const normY = dist > 0 ? localY / dist : 0;
 
-                // Expand outward by thickness + noise
-                const expandX = Math.cos(angle) * (thickness + n);
-                const expandY = Math.sin(angle) * (thickness + n);
+                // Add noise for rough edge
+                const n = (noise(time * s.wiggleSpeed + i * noiseFreq * 5 + offset) - 0.5) * noiseAmp;
 
-                const finalX = localX + expandX;
-                const finalY = localY + expandY;
+                // Expand outward by thickness + padding + noise
+                const padding = settings.contourPadding || 5;
+                const expandDist = thickness + padding + n;
 
-                if (i === 0) {
-                    ctx.moveTo(finalX, finalY);
-                } else {
-                    ctx.lineTo(finalX, finalY);
-                }
+                return {
+                    x: localX + normX * expandDist,
+                    y: localY + normY * expandDist
+                };
             });
+
+            // Draw using quadratic bezier curves for smooth appearance
+            ctx.moveTo(points[0].x, points[0].y);
+
+            for (let i = 0; i < points.length; i++) {
+                const curr = points[i];
+                const next = points[(i + 1) % points.length];
+
+                // Use midpoint as control point for smoothness
+                const midX = (curr.x + next.x) / 2;
+                const midY = (curr.y + next.y) / 2;
+
+                ctx.quadraticCurveTo(curr.x, curr.y, midX, midY);
+            }
 
             ctx.closePath();
             return true;
@@ -263,8 +288,7 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
         const totalW = width + edgeThickness * 2;
         const totalH = height + edgeThickness * 2;
 
-        // Choose which path drawing method to use
-        const useContour = isTransparent && contour && contour.length >= 10;
+        const useContour = isTransparent && contour && contour.length >= 8;
 
         // 1. Draw Shadow
         ctx.save();
@@ -320,13 +344,12 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
         ctx.restore();
     };
 
-    // Draw a single frame - can be used for both animation and export
+    // Draw a single frame
     const drawFrame = (ctx, canvas, time, hideTrajectory = false) => {
         const { width, height } = canvas;
 
         ctx.clearRect(0, 0, width, height);
 
-        // Draw Background Image if available
         if (backgroundImage) {
             const scale = Math.max(width / backgroundImage.width, height / backgroundImage.height);
             const x = (width / 2) - (backgroundImage.width / 2) * scale;
@@ -334,7 +357,6 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
             ctx.drawImage(backgroundImage, x, y, backgroundImage.width * scale, backgroundImage.height * scale);
         }
 
-        // Apply paper texture to background
         if (paperTexture && settings.textureStrength > 0) {
             ctx.save();
             ctx.globalCompositeOperation = 'multiply';
@@ -352,7 +374,6 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
             ctx.restore();
         }
 
-        // Draw Trajectory (only if not hiding for export)
         if (!hideTrajectory && showTrajectory && trajectory.length > 0) {
             ctx.strokeStyle = '#4ade80';
             ctx.lineWidth = 2;
@@ -458,7 +479,6 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
         requestRef.current = requestAnimationFrame(animate);
     };
 
-    // Export video function
     const exportVideo = () => {
         return new Promise((resolve, reject) => {
             const canvas = canvasRef.current;
@@ -509,7 +529,6 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
             const ctx = canvas.getContext('2d');
             const duration = 5000;
             const startTime = performance.now();
-            let animationId;
 
             const recordFrame = (currentTime) => {
                 const elapsed = currentTime - startTime;
@@ -521,10 +540,10 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
 
                 drawFrame(ctx, canvas, elapsed, true);
 
-                animationId = requestAnimationFrame(recordFrame);
+                requestAnimationFrame(recordFrame);
             };
 
-            animationId = requestAnimationFrame(recordFrame);
+            requestAnimationFrame(recordFrame);
         });
     };
 
@@ -592,7 +611,7 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
                     borderRadius: '4px',
                     fontSize: '12px'
                 }}>
-                    ✓ Transparent PNG detected - using shape contour
+                    ✓ Shape contour mode
                 </div>
             )}
         </div>
