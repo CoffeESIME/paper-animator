@@ -52,6 +52,59 @@ const Sidebar = ({ settings, setSettings, onUpload, onBackgroundUpload, onExport
                 </button>
             </div>
 
+            {/* Trajectory Speed Section */}
+            <div className="section">
+                <div className="section-title">
+                    <span className="section-icon">🚀</span>
+                    Trajectory Speed
+                </div>
+
+                {/* Speed Mode Selection */}
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
+                    <button
+                        className={`btn-toggle ${settings.trajectorySpeedMode === 'linear' ? 'active' : ''}`}
+                        onClick={() => setSettings(prev => ({ ...prev, trajectorySpeedMode: 'linear' }))}
+                        style={{ flex: 1, fontSize: '11px', padding: '8px 4px' }}
+                        title="Uniform speed throughout"
+                    >
+                        Uniform
+                    </button>
+                    <button
+                        className={`btn-toggle ${settings.trajectorySpeedMode === 'gaussian' ? 'active' : ''}`}
+                        onClick={() => setSettings(prev => ({ ...prev, trajectorySpeedMode: 'gaussian' }))}
+                        style={{ flex: 1, fontSize: '11px', padding: '8px 4px' }}
+                        title="Slow → Fast → Slow"
+                    >
+                        Ease In/Out
+                    </button>
+                    <button
+                        className={`btn-toggle ${settings.trajectorySpeedMode === 'invertedGaussian' ? 'active' : ''}`}
+                        onClick={() => setSettings(prev => ({ ...prev, trajectorySpeedMode: 'invertedGaussian' }))}
+                        style={{ flex: 1, fontSize: '11px', padding: '8px 4px' }}
+                        title="Fast → Slow → Fast"
+                    >
+                        Accel/Decel
+                    </button>
+                </div>
+
+                {/* Speed Multiplier */}
+                <div className="slider-group">
+                    <div className="slider-label">
+                        <span>Speed Multiplier</span>
+                        <span style={{ color: '#8b7d6b', fontSize: '11px' }}>x{settings.trajectorySpeedMultiplier}</span>
+                    </div>
+                    <input
+                        type="range"
+                        min="0.1"
+                        max="5"
+                        step="0.1"
+                        value={settings.trajectorySpeedMultiplier}
+                        onChange={(e) => handleChange('trajectorySpeedMultiplier', e.target.value)}
+                        className="slider"
+                    />
+                </div>
+            </div>
+
             {/* General Settings */}
             <div className="section">
                 <div className="section-title">

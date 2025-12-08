@@ -25,10 +25,13 @@ function App() {
     wiggleSpeed: 5,
     wiggleAmp: 10,
     // Contour settings for transparent PNGs
-    contourRays: 64,        // Number of rays (16-128)
-    contourSmoothing: 3,    // Smoothing iterations (0-10)
-    contourThreshold: 10,   // Alpha threshold (1-128)
-    contourPadding: 5,      // Extra padding around shape (0-30)
+    contourRays: 64,
+    contourSmoothing: 3,
+    contourThreshold: 10,
+    contourPadding: 5,
+    // Trajectory speed settings
+    trajectorySpeedMode: 'linear',  // 'linear', 'gaussian', 'invertedGaussian'
+    trajectorySpeedMultiplier: 1,   // Speed multiplier (0.1 to 5)
   });
 
   const handleUpload = (e) => {

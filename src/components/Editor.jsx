@@ -417,8 +417,32 @@ const Editor = forwardRef(({ image, backgroundImage, settings, trajectory, setTr
             let y = height / 2;
 
             if (trajectory.length > 1) {
-                const totalDuration = 5000;
-                const t = (time % totalDuration) / totalDuration;
+                // Apply speed multiplier to duration
+                const baseSpeed = settings.trajectorySpeedMultiplier || 1;
+                const totalDuration = 5000 / baseSpeed;
+
+                // Raw time progress (0 to 1)
+                const rawT = (time % totalDuration) / totalDuration;
+
+                // Apply speed curve based on mode
+                let t;
+                const speedMode = settings.trajectorySpeedMode || 'linear';
+
+                if (speedMode === 'gaussian') {
+                    // Ease In/Out: Slow → Fast → Slow (gaussian curve)
+                    // Using smoothstep for bell-curve effect
+                    t = rawT * rawT * (3 - 2 * rawT);
+                } else if (speedMode === 'invertedGaussian') {
+                    // Accel/Decel: Fast → Slow → Fast (inverted gaussian)
+                    // Invert the smoothstep
+                    const smooth = rawT * rawT * (3 - 2 * rawT);
+                    t = rawT + (rawT - smooth);
+                    t = Math.max(0, Math.min(1, t)); // Clamp to 0-1
+                } else {
+                    // Linear: uniform speed
+                    t = rawT;
+                }
+
                 const totalPoints = trajectory.length;
 
                 if (pathType === 'curved' && trajectory.length > 2) {
